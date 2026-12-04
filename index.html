@@ -61,7 +61,27 @@
   </div>
 </div>
 <script>
+const firebaseConfig = {// Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+import { getAnalytics } from "firebase/analytics";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
+  apiKey: "AIzaSyByAMOllGMWIaieHeNQsKvrWHN7uHvBx94",
+  authDomain: "chanuka-17442.firebaseapp.com",
+  projectId: "chanuka-17442",
+  storageBucket: "chanuka-17442.firebasestorage.app",
+  messagingSenderId: "694500730727",
+  appId: "1:694500730727:web:d86958226f2dbc8907b1c2",
+  measurementId: "G-JYEGWPKCEH"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
   apiKey: "YOUR_API_KEY",
   authDomain: "YOUR_PROJECT.firebaseapp.com",
   databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
