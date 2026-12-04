@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multiplayer Virtual Dreidel - Family Chat</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<style>
+  :root { --blue:#1a365d; --gold:#d4af37; --light:#ebf4ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background:#f0f7ff; color:var(--blue); }
+  .container { max-width:640px; margin:0 auto; background:white; border-radius:20px; padding:20px; margin-top:20px; box-shadow:0 8px 30px rgba(0,0,0,.12); border:3px solid var(--gold); }
+  h1 { text-align:center; margin:0 0 8px; }
+  .subtitle { text-align:center; color:#4a5568; margin-bottom:16px; font-size:14px; }
+  input, button { width:100%; padding:12px; margin:6px 0; border-radius:10px; border:2px solid #cbd5e0; font-size:16px; }
+  button { background:var(--blue); color:white; border:none; font-weight:600; cursor:pointer; }
+  button:hover { background:#2c5282; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .gold { background:var(--gold); color:var(--blue); }
+  .section { display:none; }
+  .section.active { display:block; }
+  .player-card { background:#f7fafc; border:2px solid #e2e8f0; border-radius:10px; padding:8px; margin:6px; display:inline-block; min-width:100px; text-align:center; }
+  .player-card.active { border-color:var(--gold); background:#fffbeb; font-weight:bold; }
+  .timer { text-align:center; padding:10px; background:var(--light); border-radius:12px; margin:8px 0; font-size:18px; }
+  .timer.warning { background:#fff5f5; color:#c53030; }
+  .history { max-height:200px; overflow-y:auto; background:#f8fafc; border-radius:10px; padding:10px; font-size:14px; margin-top:12px; }
+  .history-item { padding:4px 0; border-bottom:1px solid #e2e8f0; }
+  .prize { background:linear-gradient(135deg,#fefcbf,#fbd38d); padding:10px; border-radius:10px; text-align:center; margin:8px 0; font-weight:600; }
+  #letter { font-size:72px; text-align:center; font-weight:bold; text-shadow:2px 2px 0 var(--gold); min-height:80px; }
+  .room-info { text-align:center; background:#ebf4ff; padding:10px; border-radius:10px; margin:10px 0; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🕎 Multiplayer Dreidel</h1>
+  <div class="subtitle">Everyone on their own phone • Share room code in iMessage / WhatsApp</div>
+  <div id="lobby" class="section active">
+    <p><strong>Create a new room or join with a code</strong></p>
+    <input id="nameInput" placeholder="Your name" maxlength="20">
+    <button class="gold" onclick="createRoom()">Create New Room</button>
+    <hr>
+    <input id="roomInput" placeholder="Room code (e.g. ABC123)" maxlength="6" style="text-transform:uppercase">
+    <button onclick="joinRoom()">Join Room</button>
+    <p style="font-size:12px;color:#718096;text-align:center;margin-top:16px;">
+      Firebase config needed — see README for 5-minute setup.
+    </p>
+  </div>
+  <div id="game" class="section">
+    <div class="room-info">Room: <strong id="roomCodeDisplay"></strong> • Share this code</div>
+    <div id="currentTurn" style="text-align:center;font-size:20px;font-weight:600;"></div>
+    <div class="timer" id="timer">Waiting...</div>
+    <div style="text-align:center;font-size:18px;" id="potDisplay">Pot: 0</div>
+    <div class="prize" id="prizeBanner" style="display:none;"></div>
+    <div id="letter">?</div>
+    <div id="result" style="text-align:center;min-height:40px;margin:8px 0;"></div>
+    <button id="spinBtn" onclick="doSpin()" disabled>SPIN</button>
+    <div id="players" style="margin:12px 0;"></div>
+    <button onclick="shareRoom()">Copy room invite for chat</button>
+    <div class="history" id="history"></div>
+  </div>
+</div>
+<script>
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
+  projectId: "YOUR_PROJECT",
+  storageBucket: "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const letters = [{char:'נ',name:'Nun',action:'nothing'},{char:'ג',name:'Gimel',action:'all'},{char:'ה',name:'Hey',action:'half'},{char:'ש',name:'Shin',action:'put'}];
+const prizes = ['1,000 shekels','500 shekels','250 shekels','100 shekels','50 shekels','20 shekels','Bonus chocolate gelt','Latke cooking privilege','Menorah lighting honor','Extra spin token','Family bragging rights','Sufganiyah'];
+let roomCode=null, myId=null, myName=null, roomRef=null;
+function randCode(){const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<6;i++)s+=c[Math.floor(Math.random()*c.length)];return s;}
+async function createRoom(){const name=document.getElementById('nameInput').value.trim();if(!name)return alert('Enter name');myName=name;roomCode=randCode();myId='p_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);roomRef=db.ref('rooms/'+roomCode);const init={pot:1,currentIndex:0,turnStart:Date.now(),players:{},history:['Room created by '+name]};init.players[myId]={name,gelt:9,prizes:0};await roomRef.set(init);startListening();}
+async function joinRoom(){const name=document.getElementById('nameInput').value.trim();const code=document.getElementById('roomInput').value.trim().toUpperCase();if(!name||!code)return alert('Name and code required');myName=name;roomCode=code;myId='p_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);roomRef=db.ref('rooms/'+roomCode);const snap=await roomRef.once('value');if(!snap.exists())return alert('Room not found');await roomRef.child('players/'+myId).set({name,gelt:10,prizes:0});await roomRef.child('history').push(name+' joined');startListening();}
+function startListening(){document.getElementById('lobby').classList.remove('active');document.getElementById('game').classList.add('active');document.getElementById('roomCodeDisplay').textContent=roomCode;roomRef.on('value',snap=>{const data=snap.val();if(data)renderGame(data);});}
+function renderGame(data){const ids=Object.keys(data.players||{});const players=ids.map(id=>({id,...data.players[id]}));const current=players[data.currentIndex]||players[0];document.getElementById('currentTurn').textContent=current?'It\'s '+current.name+'\'s turn!':'Waiting...';document.getElementById('potDisplay').textContent='Pot: '+(data.pot||0)+' gelt';const left=Math.max(0,5*60*1000-(Date.now()-(data.turnStart||Date.now())));const m=Math.floor(left/60000),s=Math.floor((left%60000)/1000);const t=document.getElementById('timer');t.textContent='Time left: '+m+':'+s.toString().padStart(2,'0');t.className=left<60000?'timer warning':'timer';if(left<=0&&current&&current.id===myId)skipTurn(data);document.getElementById('players').innerHTML=players.map((p,i)=>'<div class="player-card '+(i===data.currentIndex?'active':'')+'"><div>'+p.name+'</div><div>'+(p.gelt||0)+' gelt</div><div style="font-size:12px">'+(p.prizes||0)+' ₪</div></div>').join('');const btn=document.getElementById('spinBtn');btn.disabled=!(current&&current.id===myId);btn.textContent=(current&&current.id===myId)?'SPIN (Your Turn)':'Waiting for '+(current?.name||'...');const hist=data.history||[];document.getElementById('history').innerHTML=(Array.isArray(hist)?hist:Object.values(hist)).slice().reverse().slice(0,30).map(h=>'<div class="history-item">'+h+'</div>').join('');}
+async function doSpin(){document.getElementById('spinBtn').disabled=true;document.getElementById('letter').textContent='🌀';const result=letters[Math.floor(Math.random()*4)];const prize=prizes[Math.floor(Math.random()*prizes.length)];await roomRef.transaction(d=>{if(!d)return d;const ids=Object.keys(d.players||{});const idx=d.currentIndex||0;const pid=ids[idx];if(!pid)return d;const p=d.players[pid];let action='';if(result.action==='nothing')action=p.name+' spun Nun — nothing.';else if(result.action==='all'){const taken=d.pot||0;p.gelt=(p.gelt||0)+taken;d.pot=0;action=p.name+' spun Gimel — took '+taken+'!';ids.forEach(id=>{if((d.players[id].gelt||0)>0){d.players[id].gelt--;d.pot++;}});action+=' Everyone anted again.';}else if(result.action==='half'){const half=Math.floor((d.pot||0)/2);p.gelt=(p.gelt||0)+half;d.pot=(d.pot||0)-half;action=p.name+' spun Hey — took half ('+half+').';}else{if((p.gelt||0)>0){p.gelt--;d.pot=(d.pot||0)+1;action=p.name+' spun Shin — put 1 in.';}else action=p.name+' spun Shin — no gelt.';}p.prizes=(p.prizes||0)+(prize.includes('shekel')?parseInt(prize)||0:0);action+=' 🎁 '+prize;if(!Array.isArray(d.history))d.history=[];d.history.push(action);d.currentIndex=(idx+1)%ids.length;d.turnStart=Date.now();d.lastLetter=result.char;return d;});setTimeout(()=>{document.getElementById('letter').textContent=result.char;document.getElementById('result').textContent=result.name;document.getElementById('prizeBanner').style.display='block';document.getElementById('prizeBanner').textContent='Prize: '+prize;setTimeout(()=>document.getElementById('prizeBanner').style.display='none',4000);},800);}
+async function skipTurn(data){const ids=Object.keys(data.players||{});if(!ids.length)return;await roomRef.update({currentIndex:(data.currentIndex+1)%ids.length,turnStart:Date.now()});await roomRef.child('history').push('Timed out — skipped.');}
+function shareRoom(){const t='🕎 Join our family Dreidel!\nRoom: '+roomCode+'\nOpen https://hillynew.github.io/dreidel-multiplayer and enter the code.';navigator.clipboard.writeText(t).then(()=>alert('Invite copied!')).catch(()=>prompt('Copy:',t));}
+</script>
+</body>
+</html>
