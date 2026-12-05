@@ -22,9 +22,6 @@
   .section { display:none; }
   .section.active { display:block; }
   .player-card { background:#f7fafc; border:2px solid #e2e8f0; border-radius:10px; padding:8px; margin:6px; display:inline-block; min-width:100px; text-align:center; }
-  .player-card.active { border-color:var(--gold); background:#fffbeb; font-weight:bold; }
-  .timer { text-align:center; padding:10px; background:var(--light); border-radius:12px; margin:8px 0; font-size:18px; }
-  .timer.warning { background:#fff5f5; color:#c53030; }
   .history { max-height:200px; overflow-y:auto; background:#f8fafc; border-radius:10px; padding:10px; font-size:14px; margin-top:12px; }
   .history-item { padding:4px 0; border-bottom:1px solid #e2e8f0; }
   .prize { background:linear-gradient(135deg,#fefcbf,#fbd38d); padding:12px; border-radius:10px; text-align:center; margin:8px 0; font-weight:600; font-size:16px; }
@@ -32,12 +29,13 @@
   #result { text-align:center; min-height:60px; margin:8px 0; font-size:18px; font-weight:600; }
   .controls { display:flex; gap:8px; margin-top:12px; }
   .controls button { flex:1; }
+  .status { text-align:center; font-size:18px; font-weight:600; margin:8px 0; }
 </style>
 </head>
 <body>
 <div class="container">
   <h1>🕎 Family Dreidel</h1>
-  <div class="subtitle">One shared game • Shekels • Same phone = same player</div>
+  <div class="subtitle">One shared game • Shekels • Spin anytime</div>
 
   <div id="lobby" class="section active">
     <p><strong>Enter your name to join</strong></p>
@@ -47,13 +45,12 @@
   </div>
 
   <div id="game" class="section">
-    <div id="currentTurn" style="text-align:center;font-size:20px;font-weight:600;"></div>
-    <div class="timer" id="timer">Waiting...</div>
+    <div class="status" id="status">Anyone can spin anytime</div>
     <div style="text-align:center;font-size:18px;" id="potDisplay">Pot: 0</div>
     <div class="prize" id="prizeBanner" style="display:none;"></div>
     <div id="letter">?</div>
     <div id="result"></div>
-    <button id="spinBtn" onclick="doSpin()" disabled>SPIN</button>
+    <button id="spinBtn" onclick="doSpin()">SPIN</button>
     <div id="players" style="margin:12px 0;"></div>
     <button onclick="shareInvite()">Copy invite for chat</button>
     <div class="controls">
@@ -89,7 +86,6 @@ const letters = [
 
 const prizeAmounts = [5, 10, 20, 25, 50, 100, 250, 500, 1000];
 
-// Contextual reasons by outcome
 const reasonsByAction = {
   nothing: [
     'for keeping a brave face on Nun',
@@ -175,8 +171,6 @@ async function joinGame() {
   if (!snap.exists()) {
     await gameRef.set({
       pot: 250000,
-      currentIndex: 0,
-      turnStart: Date.now(),
       players: {},
       history: ['Game started by ' + name]
     });
@@ -204,32 +198,20 @@ async function joinGame() {
 function renderGame(data) {
   const ids = Object.keys(data.players || {});
   const players = ids.map(id => ({ id, ...data.players[id] }));
-  const current = players[data.currentIndex] || players[0];
 
-  document.getElementById('currentTurn').textContent = current ? "It's " + current.name + "'s turn!" : 'Waiting for players...';
   document.getElementById('potDisplay').textContent = 'Pot: ' + fmt(data.pot) + ' ₪';
+  document.getElementById('status').textContent = players.length ? players.length + ' player' + (players.length > 1 ? 's' : '') + ' in the game' : 'Waiting for players...';
 
-  const left = Math.max(0, 5 * 60 * 1000 - (Date.now() - (data.turnStart || Date.now())));
-  const m = Math.floor(left / 60000);
-  const s = Math.floor((left % 60000) / 1000);
-  const t = document.getElementById('timer');
-  t.textContent = 'Time left: ' + m + ':' + s.toString().padStart(2, '0');
-  t.className = left < 60000 ? 'timer warning' : 'timer';
-  if (left <= 0 && current && current.id === myId) skipTurn(data);
-
-  document.getElementById('players').innerHTML = players.map((p, i) =>
-    '<div class="player-card ' + (i === data.currentIndex ? 'active' : '') + '"><div>' + p.name + (p.id === myId ? ' (you)' : '') + '</div><div>' + fmt(p.money) + ' ₪</div><div style="font-size:12px">' + (p.prizes || 0) + ' prizes</div></div>'
+  document.getElementById('players').innerHTML = players.map(p =>
+    '<div class="player-card"><div>' + p.name + (p.id === myId ? ' (you)' : '') + '</div><div>' + fmt(p.money) + ' ₪</div><div style="font-size:12px">' + (p.prizes || 0) + ' prizes</div></div>'
   ).join('');
-
-  const btn = document.getElementById('spinBtn');
-  btn.disabled = !(current && current.id === myId);
-  btn.textContent = (current && current.id === myId) ? 'SPIN (Your Turn)' : 'Waiting for ' + (current ? current.name : '...');
 
   const hist = data.history || [];
   document.getElementById('history').innerHTML = (Array.isArray(hist) ? hist : Object.values(hist)).slice().reverse().slice(0, 30).map(h => '<div class="history-item">' + h + '</div>').join('');
 }
 
 async function doSpin() {
+  if (!myId) return;
   document.getElementById('spinBtn').disabled = true;
   document.getElementById('letter').textContent = '🌀';
   document.getElementById('result').textContent = '';
@@ -240,16 +222,11 @@ async function doSpin() {
   const reason = getPrizeReason(result.action);
   const prizeText = '$' + prizeAmt + ' ' + reason;
 
-  let gameChange = 0;
   let gameDesc = '';
 
   await gameRef.transaction(d => {
-    if (!d) return d;
-    const ids = Object.keys(d.players || {});
-    const idx = d.currentIndex || 0;
-    const pid = ids[idx];
-    if (!pid) return d;
-    const p = d.players[pid];
+    if (!d || !d.players || !d.players[myId]) return d;
+    const p = d.players[myId];
 
     const ante = Math.min(10000, p.money || 0);
     if (ante > 0) {
@@ -260,33 +237,30 @@ async function doSpin() {
     let action = p.name + ' anted ' + fmt(ante) + ' ₪. ';
     if (result.action === 'nothing') {
       action += 'Nun — nothing.';
-      gameChange = -ante;
       gameDesc = 'Nothing from the pot (anted ' + fmt(ante) + ' ₪)';
     } else if (result.action === 'half') {
       const take = Math.floor((d.pot || 0) * 0.5);
       p.money = (p.money || 0) + take;
       d.pot = (d.pot || 0) - take;
       action += 'Gimel — took 50% (' + fmt(take) + ' ₪). 50% stays.';
-      gameChange = take - ante;
-      gameDesc = 'Took ' + fmt(take) + ' ₪ from pot (net ' + (gameChange >= 0 ? '+' : '') + fmt(gameChange) + ' ₪)';
+      const net = take - ante;
+      gameDesc = 'Took ' + fmt(take) + ' ₪ from pot (net ' + (net >= 0 ? '+' : '') + fmt(net) + ' ₪)';
     } else if (result.action === 'quarter') {
       const take = Math.floor((d.pot || 0) * 0.25);
       p.money = (p.money || 0) + take;
       d.pot = (d.pot || 0) - take;
       action += 'Hey — took 25% (' + fmt(take) + ' ₪).';
-      gameChange = take - ante;
-      gameDesc = 'Took ' + fmt(take) + ' ₪ from pot (net ' + (gameChange >= 0 ? '+' : '') + fmt(gameChange) + ' ₪)';
+      const net = take - ante;
+      gameDesc = 'Took ' + fmt(take) + ' ₪ from pot (net ' + (net >= 0 ? '+' : '') + fmt(net) + ' ₪)';
     } else {
       const put = Math.min(25000, p.money || 0);
       if (put > 0) {
         p.money = (p.money || 0) - put;
         d.pot = (d.pot || 0) + put;
         action += 'Shin — put extra ' + fmt(put) + ' ₪ in.';
-        gameChange = -(ante + put);
         gameDesc = 'Put in ' + fmt(ante + put) + ' ₪ total';
       } else {
         action += 'Shin — no money left.';
-        gameChange = -ante;
         gameDesc = 'Anted ' + fmt(ante) + ' ₪ (no extra)';
       }
     }
@@ -299,10 +273,6 @@ async function doSpin() {
 
     if (!Array.isArray(d.history)) d.history = [];
     d.history.push(action);
-    d.currentIndex = (idx + 1) % ids.length;
-    d.turnStart = Date.now();
-    d.lastLetter = result.char;
-    d.lastResult = { letter: result.char, name: result.name, gameDesc, prizeText };
     return d;
   });
 
@@ -311,14 +281,8 @@ async function doSpin() {
     document.getElementById('result').innerHTML = '<div style="font-size:22px;margin-bottom:6px;">' + result.name + '</div><div>' + gameDesc + '</div>';
     document.getElementById('prizeBanner').style.display = 'block';
     document.getElementById('prizeBanner').innerHTML = '🎁 Prize: ' + prizeText;
+    document.getElementById('spinBtn').disabled = false;
   }, 800);
-}
-
-async function skipTurn(data) {
-  const ids = Object.keys(data.players || {});
-  if (!ids.length) return;
-  await gameRef.update({ currentIndex: (data.currentIndex + 1) % ids.length, turnStart: Date.now() });
-  await gameRef.child('history').push('Timed out — skipped.');
 }
 
 async function resetPlayer() {
@@ -338,8 +302,6 @@ async function resetGame() {
   await gameRef.remove();
   await gameRef.set({
     pot: 250000,
-    currentIndex: 0,
-    turnStart: Date.now(),
     players: {},
     history: ['Game fully reset']
   });
