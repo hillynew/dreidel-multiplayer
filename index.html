@@ -36,7 +36,7 @@
 <body>
 <div class="container">
   <h1>🕎 Family Dreidel</h1>
-  <div class="subtitle">One shared game • Pesos • Same phone = same player</div>
+  <div class="subtitle">One shared game • Shekels • Same phone = same player</div>
 
   <div id="lobby" class="section active">
     <p><strong>Enter your name to join</strong></p>
@@ -85,7 +85,7 @@ const letters = [
   { char:'ה', name:'Hey', action:'quarter' },
   { char:'ש', name:'Shin', action:'put' }
 ];
-const prizes = ['50,000 pesos','25,000 pesos','10,000 pesos','5,000 pesos','Bonus chocolate gelt','Latke cooking privilege','Menorah lighting honor','Extra spin token','Family bragging rights','Sufganiyah'];
+const prizes = ['50,000 shekels','25,000 shekels','10,000 shekels','5,000 shekels','Bonus chocolate gelt','Latke cooking privilege','Menorah lighting honor','Extra spin token','Family bragging rights','Sufganiyah'];
 
 let myId = localStorage.getItem('dreidelId');
 let myName = localStorage.getItem('dreidelName');
@@ -129,7 +129,7 @@ async function joinGame() {
   const existing = await playerRef.once('value');
   if (!existing.exists()) {
     await playerRef.set({ name, money: 1000000, prizes: 0 });
-    await gameRef.child('history').push(name + ' joined with 1,000,000 ₱');
+    await gameRef.child('history').push(name + ' joined with 1,000,000 ₪');
   } else {
     await playerRef.update({ name });
     await gameRef.child('history').push(name + ' rejoined');
@@ -150,7 +150,7 @@ function renderGame(data) {
   const current = players[data.currentIndex] || players[0];
 
   document.getElementById('currentTurn').textContent = current ? "It's " + current.name + "'s turn!" : 'Waiting for players...';
-  document.getElementById('potDisplay').textContent = 'Pot: ' + fmt(data.pot) + ' ₱';
+  document.getElementById('potDisplay').textContent = 'Pot: ' + fmt(data.pot) + ' ₪';
 
   const left = Math.max(0, 5 * 60 * 1000 - (Date.now() - (data.turnStart || Date.now())));
   const m = Math.floor(left / 60000);
@@ -161,7 +161,7 @@ function renderGame(data) {
   if (left <= 0 && current && current.id === myId) skipTurn(data);
 
   document.getElementById('players').innerHTML = players.map((p, i) =>
-    '<div class="player-card ' + (i === data.currentIndex ? 'active' : '') + '"><div>' + p.name + (p.id === myId ? ' (you)' : '') + '</div><div>' + fmt(p.money) + ' ₱</div><div style="font-size:12px">' + (p.prizes || 0) + ' prizes</div></div>'
+    '<div class="player-card ' + (i === data.currentIndex ? 'active' : '') + '"><div>' + p.name + (p.id === myId ? ' (you)' : '') + '</div><div>' + fmt(p.money) + ' ₪</div><div style="font-size:12px">' + (p.prizes || 0) + ' prizes</div></div>'
   ).join('');
 
   const btn = document.getElementById('spinBtn');
@@ -192,32 +192,32 @@ async function doSpin() {
       d.pot = (d.pot || 0) + ante;
     }
 
-    let action = p.name + ' anted ' + fmt(ante) + ' ₱. ';
+    let action = p.name + ' anted ' + fmt(ante) + ' ₪. ';
     if (result.action === 'nothing') {
       action += 'Nun — nothing.';
     } else if (result.action === 'half') {
       const take = Math.floor((d.pot || 0) * 0.5);
       p.money = (p.money || 0) + take;
       d.pot = (d.pot || 0) - take;
-      action += 'Gimel — took 50% (' + fmt(take) + ' ₱). 50% stays.';
+      action += 'Gimel — took 50% (' + fmt(take) + ' ₪). 50% stays.';
     } else if (result.action === 'quarter') {
       const take = Math.floor((d.pot || 0) * 0.25);
       p.money = (p.money || 0) + take;
       d.pot = (d.pot || 0) - take;
-      action += 'Hey — took 25% (' + fmt(take) + ' ₱).';
+      action += 'Hey — took 25% (' + fmt(take) + ' ₪).';
     } else {
       const put = Math.min(25000, p.money || 0);
       if (put > 0) {
         p.money = (p.money || 0) - put;
         d.pot = (d.pot || 0) + put;
-        action += 'Shin — put extra ' + fmt(put) + ' ₱ in.';
+        action += 'Shin — put extra ' + fmt(put) + ' ₪ in.';
       } else {
         action += 'Shin — no money left.';
       }
     }
 
     d.pot = (d.pot || 0) + 15000;
-    action += ' House added 15,000 ₱.';
+    action += ' House added 15,000 ₪.';
 
     p.prizes = (p.prizes || 0) + 1;
     action += ' 🎁 ' + prize;
