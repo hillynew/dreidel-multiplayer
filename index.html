@@ -27,8 +27,9 @@
   .timer.warning { background:#fff5f5; color:#c53030; }
   .history { max-height:200px; overflow-y:auto; background:#f8fafc; border-radius:10px; padding:10px; font-size:14px; margin-top:12px; }
   .history-item { padding:4px 0; border-bottom:1px solid #e2e8f0; }
-  .prize { background:linear-gradient(135deg,#fefcbf,#fbd38d); padding:10px; border-radius:10px; text-align:center; margin:8px 0; font-weight:600; }
+  .prize { background:linear-gradient(135deg,#fefcbf,#fbd38d); padding:12px; border-radius:10px; text-align:center; margin:8px 0; font-weight:600; font-size:16px; }
   #letter { font-size:72px; text-align:center; font-weight:bold; text-shadow:2px 2px 0 var(--gold); min-height:80px; }
+  #result { text-align:center; min-height:60px; margin:8px 0; font-size:18px; font-weight:600; }
   .controls { display:flex; gap:8px; margin-top:12px; }
   .controls button { flex:1; }
 </style>
@@ -51,7 +52,7 @@
     <div style="text-align:center;font-size:18px;" id="potDisplay">Pot: 0</div>
     <div class="prize" id="prizeBanner" style="display:none;"></div>
     <div id="letter">?</div>
-    <div id="result" style="text-align:center;min-height:40px;margin:8px 0;"></div>
+    <div id="result"></div>
     <button id="spinBtn" onclick="doSpin()" disabled>SPIN</button>
     <div id="players" style="margin:12px 0;"></div>
     <button onclick="shareInvite()">Copy invite for chat</button>
@@ -85,7 +86,24 @@ const letters = [
   { char:'ה', name:'Hey', action:'quarter' },
   { char:'ש', name:'Shin', action:'put' }
 ];
-const prizes = ['50,000 shekels','25,000 shekels','10,000 shekels','5,000 shekels','Bonus chocolate gelt','Latke cooking privilege','Menorah lighting honor','Extra spin token','Family bragging rights','Sufganiyah'];
+
+const prizeAmounts = [5, 10, 20, 25, 50, 100, 250, 500, 1000];
+const prizeReasons = [
+  'for being the most enthusiastic spinner',
+  'because the dreidel liked your energy',
+  'for bringing the best snacks',
+  'as a bonus for perfect form',
+  'because you smiled at the menorah',
+  'for surviving another year of family chaos',
+  'as a reward for not checking your phone',
+  'because the house felt generous',
+  'for remembering everyone\'s names',
+  'as a tip for keeping the game going',
+  'because you spun with style',
+  'for being the first to notice the timer',
+  'as a special Hanukkah miracle',
+  'because the gelt was feeling extra shiny'
+];
 
 let myId = localStorage.getItem('dreidelId');
 let myName = localStorage.getItem('dreidelName');
@@ -175,8 +193,16 @@ function renderGame(data) {
 async function doSpin() {
   document.getElementById('spinBtn').disabled = true;
   document.getElementById('letter').textContent = '🌀';
+  document.getElementById('result').textContent = '';
+  document.getElementById('prizeBanner').style.display = 'none';
+
   const result = letters[Math.floor(Math.random() * 4)];
-  const prize = prizes[Math.floor(Math.random() * prizes.length)];
+  const prizeAmt = prizeAmounts[Math.floor(Math.random() * prizeAmounts.length)];
+  const reason = prizeReasons[Math.floor(Math.random() * prizeReasons.length)];
+  const prizeText = '$' + prizeAmt + ' ' + reason;
+
+  let gameChange = 0;
+  let gameDesc = '';
 
   await gameRef.transaction(d => {
     if (!d) return d;
@@ -195,24 +221,34 @@ async function doSpin() {
     let action = p.name + ' anted ' + fmt(ante) + ' ₪. ';
     if (result.action === 'nothing') {
       action += 'Nun — nothing.';
+      gameChange = -ante;
+      gameDesc = 'Nothing from the pot (anted ' + fmt(ante) + ' ₪)';
     } else if (result.action === 'half') {
       const take = Math.floor((d.pot || 0) * 0.5);
       p.money = (p.money || 0) + take;
       d.pot = (d.pot || 0) - take;
       action += 'Gimel — took 50% (' + fmt(take) + ' ₪). 50% stays.';
+      gameChange = take - ante;
+      gameDesc = 'Took ' + fmt(take) + ' ₪ from pot (net ' + (gameChange >= 0 ? '+' : '') + fmt(gameChange) + ' ₪)';
     } else if (result.action === 'quarter') {
       const take = Math.floor((d.pot || 0) * 0.25);
       p.money = (p.money || 0) + take;
       d.pot = (d.pot || 0) - take;
       action += 'Hey — took 25% (' + fmt(take) + ' ₪).';
+      gameChange = take - ante;
+      gameDesc = 'Took ' + fmt(take) + ' ₪ from pot (net ' + (gameChange >= 0 ? '+' : '') + fmt(gameChange) + ' ₪)';
     } else {
       const put = Math.min(25000, p.money || 0);
       if (put > 0) {
         p.money = (p.money || 0) - put;
         d.pot = (d.pot || 0) + put;
         action += 'Shin — put extra ' + fmt(put) + ' ₪ in.';
+        gameChange = -(ante + put);
+        gameDesc = 'Put in ' + fmt(ante + put) + ' ₪ total';
       } else {
         action += 'Shin — no money left.';
+        gameChange = -ante;
+        gameDesc = 'Anted ' + fmt(ante) + ' ₪ (no extra)';
       }
     }
 
@@ -220,22 +256,22 @@ async function doSpin() {
     action += ' House added 15,000 ₪.';
 
     p.prizes = (p.prizes || 0) + 1;
-    action += ' 🎁 ' + prize;
+    action += ' 🎁 ' + prizeText;
 
     if (!Array.isArray(d.history)) d.history = [];
     d.history.push(action);
     d.currentIndex = (idx + 1) % ids.length;
     d.turnStart = Date.now();
     d.lastLetter = result.char;
+    d.lastResult = { letter: result.char, name: result.name, gameDesc, prizeText };
     return d;
   });
 
   setTimeout(() => {
     document.getElementById('letter').textContent = result.char;
-    document.getElementById('result').textContent = result.name;
+    document.getElementById('result').innerHTML = '<div style="font-size:22px;margin-bottom:6px;">' + result.name + '</div><div>' + gameDesc + '</div>';
     document.getElementById('prizeBanner').style.display = 'block';
-    document.getElementById('prizeBanner').textContent = 'Prize: ' + prize;
-    setTimeout(() => document.getElementById('prizeBanner').style.display = 'none', 4000);
+    document.getElementById('prizeBanner').innerHTML = '🎁 Prize: ' + prizeText;
   }, 800);
 }
 
@@ -277,7 +313,6 @@ function shareInvite() {
   navigator.clipboard.writeText(t).then(() => alert('Invite copied!')).catch(() => prompt('Copy this:', t));
 }
 
-// Auto-rejoin if this phone already has a saved player
 if (myId && myName) {
   document.getElementById('nameInput').value = myName;
   joinGame();
