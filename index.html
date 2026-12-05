@@ -88,7 +88,40 @@ const letters = [
 ];
 
 const prizeAmounts = [5, 10, 20, 25, 50, 100, 250, 500, 1000];
-const prizeReasons = [
+
+// Contextual reasons by outcome
+const reasonsByAction = {
+  nothing: [
+    'for keeping a brave face on Nun',
+    'because even Nun gets a little something',
+    'as consolation for spinning nothing',
+    'for not complaining about Nun',
+    'because the dreidel felt bad for you'
+  ],
+  half: [
+    'for nailing the big Gimel',
+    'because you cleaned up half the pot with style',
+    'as a bonus for the best spin of the night',
+    'for making the pot nervous',
+    'because Gimel loves a winner'
+  ],
+  quarter: [
+    'for the solid Hey',
+    'because taking a quarter is still pretty good',
+    'as a reward for not being greedy',
+    'for the perfectly balanced spin',
+    'because Hey is underrated'
+  ],
+  put: [
+    'for bravely putting money in on Shin',
+    'because someone has to feed the pot',
+    'as a tip for being a good sport',
+    'for not crying when you spun Shin',
+    'because the pot appreciates your contribution'
+  ]
+};
+
+const generalReasons = [
   'for being the most enthusiastic spinner',
   'because the dreidel liked your energy',
   'for bringing the best snacks',
@@ -100,10 +133,16 @@ const prizeReasons = [
   'for remembering everyone\'s names',
   'as a tip for keeping the game going',
   'because you spun with style',
-  'for being the first to notice the timer',
   'as a special Hanukkah miracle',
-  'because the gelt was feeling extra shiny'
+  'because the gelt was feeling extra shiny',
+  'for showing up and playing'
 ];
+
+function getPrizeReason(action) {
+  const specific = reasonsByAction[action] || [];
+  const pool = specific.concat(generalReasons);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
 
 let myId = localStorage.getItem('dreidelId');
 let myName = localStorage.getItem('dreidelName');
@@ -198,7 +237,7 @@ async function doSpin() {
 
   const result = letters[Math.floor(Math.random() * 4)];
   const prizeAmt = prizeAmounts[Math.floor(Math.random() * prizeAmounts.length)];
-  const reason = prizeReasons[Math.floor(Math.random() * prizeReasons.length)];
+  const reason = getPrizeReason(result.action);
   const prizeText = '$' + prizeAmt + ' ' + reason;
 
   let gameChange = 0;
