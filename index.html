@@ -208,6 +208,15 @@ function renderGame(data) {
 
   const hist = data.history || [];
   document.getElementById('history').innerHTML = (Array.isArray(hist) ? hist : Object.values(hist)).slice().reverse().slice(0, 30).map(h => '<div class="history-item">' + h + '</div>').join('');
+
+  // Show last spin outcome for everyone
+  if (data.lastSpin) {
+    const ls = data.lastSpin;
+    document.getElementById('letter').textContent = ls.letter;
+    document.getElementById('result').innerHTML = '<div style="font-size:22px;margin-bottom:6px;">' + ls.name + '</div><div>' + ls.gameDesc + '</div>';
+    document.getElementById('prizeBanner').style.display = 'block';
+    document.getElementById('prizeBanner').innerHTML = '🎁 Prize: ' + ls.prizeText;
+  }
 }
 
 async function doSpin() {
@@ -273,14 +282,21 @@ async function doSpin() {
 
     if (!Array.isArray(d.history)) d.history = [];
     d.history.push(action);
+
+    // Broadcast outcome so everyone sees it
+    d.lastSpin = {
+      letter: result.char,
+      name: result.name,
+      gameDesc: gameDesc,
+      prizeText: prizeText,
+      spinner: p.name,
+      ts: Date.now()
+    };
+
     return d;
   });
 
   setTimeout(() => {
-    document.getElementById('letter').textContent = result.char;
-    document.getElementById('result').innerHTML = '<div style="font-size:22px;margin-bottom:6px;">' + result.name + '</div><div>' + gameDesc + '</div>';
-    document.getElementById('prizeBanner').style.display = 'block';
-    document.getElementById('prizeBanner').innerHTML = '🎁 Prize: ' + prizeText;
     document.getElementById('spinBtn').disabled = false;
   }, 800);
 }
