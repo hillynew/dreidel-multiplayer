@@ -7,68 +7,66 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
 <style>
-  :root { --blue:#1a365d; --gold:#d4af37; --light:#ebf4ff; }
+  :root { --blue:#1a365d; --gold:#d4af37; }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background:#f0f7ff; color:var(--blue); }
-  .container { max-width:640px; margin:0 auto; background:white; border-radius:20px; padding:20px; margin-top:20px; box-shadow:0 8px 30px rgba(0,0,0,.12); border:3px solid var(--gold); }
-  h1 { text-align:center; margin:0 0 8px; }
-  .subtitle { text-align:center; color:#4a5568; margin-bottom:16px; font-size:14px; }
-  input, button, select { width:100%; padding:12px; margin:6px 0; border-radius:10px; border:2px solid #cbd5e0; font-size:16px; }
-  button { background:var(--blue); color:white; border:none; font-weight:600; cursor:pointer; }
-  button:hover { background:#2c5282; }
-  button:disabled { opacity:.5; cursor:not-allowed; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,sans-serif; background:#f7fafc; color:var(--blue); }
+  .container { max-width:480px; margin:16px auto; background:white; border-radius:16px; padding:24px 20px; box-shadow:0 4px 20px rgba(0,0,0,.08); }
+  h1 { text-align:center; margin:0 0 4px; font-size:28px; }
+  .sub { text-align:center; color:#718096; font-size:13px; margin-bottom:20px; }
+  input, button { width:100%; padding:14px; margin:8px 0; border-radius:12px; border:1px solid #e2e8f0; font-size:16px; }
+  button { background:var(--blue); color:white; border:none; font-weight:600; }
+  button:disabled { opacity:.5; }
   .gold { background:var(--gold); color:var(--blue); }
-  .danger { background:#c53030; }
   .section { display:none; }
   .section.active { display:block; }
-  .player-card { background:#f7fafc; border:2px solid #e2e8f0; border-radius:10px; padding:8px; margin:6px; display:inline-block; min-width:100px; text-align:center; }
-  .history { max-height:180px; overflow-y:auto; background:#f8fafc; border-radius:10px; padding:10px; font-size:14px; margin-top:12px; }
-  .history-item { padding:4px 0; border-bottom:1px solid #e2e8f0; }
-  .prize { background:linear-gradient(135deg,#fefcbf,#fbd38d); padding:12px; border-radius:10px; text-align:center; margin:8px 0; font-weight:600; font-size:16px; }
-  #letter { font-size:72px; text-align:center; font-weight:bold; text-shadow:2px 2px 0 var(--gold); min-height:80px; }
-  #result { text-align:center; min-height:60px; margin:8px 0; font-size:18px; font-weight:600; }
-  .controls { display:flex; gap:8px; margin-top:12px; }
-  .controls button { flex:1; }
-  .status { text-align:center; font-size:18px; font-weight:600; margin:8px 0; }
-  .tracker { background:#f7fafc; border-radius:10px; padding:8px; margin:8px 0; font-size:13px; max-height:80px; overflow-y:auto; }
-  .mode { display:flex; gap:8px; margin:8px 0; }
-  .mode button { flex:1; }
+  .pot { text-align:center; font-size:22px; font-weight:700; margin:12px 0; }
+  .letter { font-size:80px; text-align:center; font-weight:700; color:var(--blue); text-shadow:2px 2px 0 var(--gold); min-height:90px; margin:8px 0; }
+  .result { text-align:center; margin:8px 0 16px; font-size:16px; }
+  .prize { background:#fefcbf; padding:12px; border-radius:12px; text-align:center; margin:12px 0; font-weight:600; }
+  .mode { display:flex; gap:8px; margin:12px 0; }
+  .mode button { flex:1; padding:12px; }
+  .players { margin:16px 0; text-align:center; }
+  .player { display:inline-block; background:#f7fafc; border-radius:10px; padding:8px 12px; margin:4px; font-size:14px; }
+  .history { max-height:140px; overflow-y:auto; background:#f8fafc; border-radius:10px; padding:10px; font-size:13px; margin-top:16px; }
+  .hist { padding:4px 0; border-bottom:1px solid #edf2f7; }
+  .footer { display:flex; gap:8px; margin-top:16px; }
+  .footer button { flex:1; font-size:14px; padding:10px; background:#718096; }
+  .cooldown { text-align:center; font-size:13px; color:#c53030; margin:4px 0; }
+  .tracker { text-align:center; font-size:12px; color:#718096; margin:4px 0 12px; }
 </style>
 </head>
 <body>
 <div class="container">
-  <h1>🕎 Family Dreidel</h1>
-  <div class="subtitle">Strategic • Shekels • Spin anytime (with cooldowns)</div>
+  <h1>🕎 Dreidel</h1>
+  <div class="sub">Spin anytime • 45s cooldown</div>
 
   <div id="lobby" class="section active">
-    <p><strong>Enter your name to join</strong></p>
     <input id="nameInput" placeholder="Your name" maxlength="20">
-    <button class="gold" onclick="joinGame()">Join Game</button>
-    <p id="savedNote" style="font-size:13px;color:#4a5568;text-align:center;margin-top:8px;"></p>
+    <button class="gold" onclick="joinGame()">Join</button>
+    <p id="savedNote" style="text-align:center;font-size:13px;color:#718096;"></p>
   </div>
 
   <div id="game" class="section">
-    <div class="status" id="status"></div>
-    <div style="text-align:center;font-size:18px;" id="potDisplay">Pot: 0</div>
-    <div class="tracker" id="potTracker">Pot history loading...</div>
+    <div class="pot" id="potDisplay">Pot: 0 ₪</div>
+    <div class="tracker" id="potTracker"></div>
+    <div class="letter" id="letter">?</div>
+    <div class="result" id="result"></div>
     <div class="prize" id="prizeBanner" style="display:none;"></div>
-    <div id="letter">?</div>
-    <div id="result"></div>
 
     <div class="mode">
-      <button id="safeBtn" class="gold" onclick="setMode('safe')">Safe Mode</button>
+      <button id="safeBtn" class="gold" onclick="setMode('safe')">Safe</button>
       <button id="aggBtn" onclick="setMode('aggressive')">Aggressive</button>
     </div>
     <button id="spinBtn" onclick="doSpin()">SPIN</button>
-    <div id="cooldownNote" style="text-align:center;font-size:13px;color:#c53030;margin:4px 0;"></div>
+    <div class="cooldown" id="cooldownNote"></div>
 
-    <div id="players" style="margin:12px 0;"></div>
-    <button onclick="shareInvite()">Copy invite for chat</button>
-    <div class="controls">
-      <button class="danger" onclick="resetPlayer()">Reset My Player</button>
-      <button class="danger" onclick="resetGame()">Reset Entire Game</button>
-    </div>
+    <div class="players" id="players"></div>
     <div class="history" id="history"></div>
+    <div class="footer">
+      <button onclick="shareInvite()">Share</button>
+      <button onclick="resetPlayer()">Reset Me</button>
+      <button onclick="resetGame()">Reset All</button>
+    </div>
   </div>
 </div>
 
@@ -83,7 +81,6 @@ const firebaseConfig = {
   appId: "1:694500730727:web:d86958226f2dbc8907b1c2",
   measurementId: "G-JYEGWPKCEH"
 };
-
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const gameRef = db.ref('game2');
@@ -94,8 +91,7 @@ const letters = [
   { char:'ה', name:'Hey', action:'quarter' },
   { char:'ש', name:'Shin', action:'put' }
 ];
-
-const prizeAmounts = [5, 10, 20, 25, 50, 100, 250, 500, 1000];
+const prizeAmounts = [5,10,20,25,50,100,250,500,1000];
 const POT_FLOOR = 500000;
 const HOUSE_GROWTH = 40000;
 const COOLDOWN_MS = 45000;
@@ -105,23 +101,22 @@ let myId = localStorage.getItem('dreidelId');
 let myName = localStorage.getItem('dreidelName');
 
 function fmt(n) { return (n||0).toLocaleString(); }
-
 function setMode(m) {
   myMode = m;
-  document.getElementById('safeBtn').className = m === 'safe' ? 'gold' : '';
-  document.getElementById('aggBtn').className = m === 'aggressive' ? 'gold' : '';
+  document.getElementById('safeBtn').className = m==='safe' ? 'gold' : '';
+  document.getElementById('aggBtn').className = m==='aggressive' ? 'gold' : '';
 }
-
 function getPrizeReason(action) {
-  const specific = {
-    nothing: ['for keeping a brave face on Nun','as consolation for spinning nothing','because the dreidel felt bad for you'],
-    half: ['for nailing the big Gimel','because you cleaned up with style','for making the pot nervous'],
-    quarter: ['for the solid Hey','because taking a piece is still good','for the balanced spin'],
-    put: ['for bravely feeding the pot','as a tip for being a good sport','because the pot appreciates you']
-  }[action] || [];
-  const general = ['for enthusiasm','because the house felt generous','for style','as a Hanukkah miracle','for showing up'];
+  const map = {
+    nothing: ['for keeping a brave face','as consolation','because the dreidel felt bad'],
+    half: ['for nailing Gimel','for style','for making the pot nervous'],
+    quarter: ['for the solid Hey','for a balanced spin'],
+    put: ['for feeding the pot','for being a good sport']
+  };
+  const specific = map[action] || [];
+  const general = ['for enthusiasm','because the house was generous','for style','as a Hanukkah miracle'];
   const pool = specific.concat(general);
-  return pool[Math.floor(Math.random() * pool.length)];
+  return pool[Math.floor(Math.random()*pool.length)];
 }
 
 function showLobby() {
@@ -129,13 +124,13 @@ function showLobby() {
   document.getElementById('game').classList.remove('active');
   if (myName) {
     document.getElementById('nameInput').value = myName;
-    document.getElementById('savedNote').textContent = 'This phone is saved as "' + myName + '".';
+    document.getElementById('savedNote').textContent = 'Saved as ' + myName;
   }
 }
 
 async function joinGame() {
   const name = document.getElementById('nameInput').value.trim();
-  if (!name) return alert('Enter your name');
+  if (!name) return alert('Enter name');
   if (!myId) myId = 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2,7);
   myName = name;
   localStorage.setItem('dreidelId', myId);
@@ -143,52 +138,47 @@ async function joinGame() {
 
   const snap = await gameRef.once('value');
   if (!snap.exists()) {
-    await gameRef.set({ pot: 1000000, spinCount: 0, potHistory: [1000000], players: {}, history: ['Game started'] });
+    await gameRef.set({ pot:1000000, spinCount:0, potHistory:[1000000], players:{}, history:['Game started'] });
   }
-
-  const playerRef = gameRef.child('players/' + myId);
-  const existing = await playerRef.once('value');
-  if (!existing.exists()) {
-    await playerRef.set({ name, money: 1000000, prizes: 0, lastSpin: 0 });
+  const pRef = gameRef.child('players/' + myId);
+  const ex = await pRef.once('value');
+  if (!ex.exists()) {
+    await pRef.set({ name, money:1000000, prizes:0, lastSpin:0 });
     await gameRef.child('history').push(name + ' joined');
   } else {
-    await playerRef.update({ name });
+    await pRef.update({ name });
     await gameRef.child('history').push(name + ' rejoined');
   }
 
   document.getElementById('lobby').classList.remove('active');
   document.getElementById('game').classList.add('active');
-  gameRef.on('value', snap => { if (snap.val()) renderGame(snap.val()); });
+  gameRef.on('value', s => { if (s.val()) renderGame(s.val()); });
 }
 
 function renderGame(data) {
-  const ids = Object.keys(data.players || {});
-  const players = ids.map(id => ({ id, ...data.players[id] }));
+  const ids = Object.keys(data.players||{});
+  const players = ids.map(id => ({id, ...data.players[id]}));
   const me = players.find(p => p.id === myId);
-  const leader = players.reduce((a,b) => (a.money||0) > (b.money||0) ? a : b, players[0]);
 
   document.getElementById('potDisplay').textContent = 'Pot: ' + fmt(data.pot) + ' ₪';
-  document.getElementById('status').textContent = players.length + ' players • Leader: ' + (leader ? leader.name : '-') + (leader && leader.id === myId ? ' (you — last-spin privilege)' : '');
-
-  const hist = data.potHistory || [];
-  document.getElementById('potTracker').textContent = 'Pot tracker: ' + hist.slice(-8).map(fmt).join(' → ');
+  const ph = data.potHistory || [];
+  document.getElementById('potTracker').textContent = ph.length > 1 ? ph.slice(-6).map(fmt).join(' → ') : '';
 
   document.getElementById('players').innerHTML = players.map(p =>
-    '<div class="player-card"><div>' + p.name + (p.id === myId ? ' (you)' : '') + '</div><div>' + fmt(p.money) + ' ₪</div><div style="font-size:12px">' + (p.prizes||0) + ' prizes</div></div>'
+    '<div class="player">' + p.name + (p.id===myId?' (you)':'') + '<br>' + fmt(p.money) + ' ₪</div>'
   ).join('');
 
   const h = data.history || [];
-  document.getElementById('history').innerHTML = (Array.isArray(h) ? h : Object.values(h)).slice().reverse().slice(0,25).map(x => '<div class="history-item">' + x + '</div>').join('');
+  document.getElementById('history').innerHTML = (Array.isArray(h)?h:Object.values(h)).slice().reverse().slice(0,15).map(x => '<div class="hist">' + x + '</div>').join('');
 
   if (data.lastSpin) {
     const ls = data.lastSpin;
     document.getElementById('letter').textContent = ls.letter;
-    document.getElementById('result').innerHTML = '<div style="font-size:22px;margin-bottom:6px;">' + ls.name + '</div><div>' + ls.gameDesc + '</div>';
+    document.getElementById('result').textContent = ls.name + ' — ' + ls.gameDesc;
     document.getElementById('prizeBanner').style.display = 'block';
-    document.getElementById('prizeBanner').innerHTML = '🎁 ' + ls.prizeText;
+    document.getElementById('prizeBanner').textContent = ls.prizeText;
   }
 
-  // Cooldown
   const now = Date.now();
   const last = (me && me.lastSpin) || 0;
   const left = Math.max(0, COOLDOWN_MS - (now - last));
@@ -196,7 +186,7 @@ function renderGame(data) {
   const note = document.getElementById('cooldownNote');
   if (left > 0) {
     btn.disabled = true;
-    note.textContent = 'Cooldown: ' + Math.ceil(left/1000) + 's';
+    note.textContent = Math.ceil(left/1000) + 's';
   } else {
     btn.disabled = false;
     note.textContent = '';
@@ -208,86 +198,77 @@ async function doSpin() {
   document.getElementById('spinBtn').disabled = true;
   document.getElementById('letter').textContent = '🌀';
 
-  // Mode affects letter weights
   let pool = [...letters];
-  if (myMode === 'aggressive') {
-    pool = pool.concat([{char:'ג',name:'Gimel',action:'half'},{char:'ש',name:'Shin',action:'put'}]); // more extreme
-  }
-  const result = pool[Math.floor(Math.random() * pool.length)];
-  const prizeAmt = prizeAmounts[Math.floor(Math.random() * prizeAmounts.length)];
+  if (myMode === 'aggressive') pool = pool.concat([{char:'ג',name:'Gimel',action:'half'},{char:'ש',name:'Shin',action:'put'}]);
+  const result = pool[Math.floor(Math.random()*pool.length)];
+  const prizeAmt = prizeAmounts[Math.floor(Math.random()*prizeAmounts.length)];
   const reason = getPrizeReason(result.action);
   const prizeText = '$' + prizeAmt + ' ' + reason;
 
   let gameDesc = '';
-
   await gameRef.transaction(d => {
     if (!d || !d.players || !d.players[myId]) return d;
     const p = d.players[myId];
     const now = Date.now();
-    if (now - (p.lastSpin || 0) < COOLDOWN_MS) return d; // server-side cooldown
+    if (now - (p.lastSpin||0) < COOLDOWN_MS) return d;
 
-    const anteBase = 8000 + (d.spinCount || 0) * 200; // progressive ante
-    const ante = Math.min(anteBase, p.money || 0);
+    const ante = Math.min(8000 + (d.spinCount||0)*200, p.money||0);
     if (ante > 0) { p.money -= ante; d.pot = (d.pot||0) + ante; }
 
-    let action = p.name + ' (' + myMode + ') anted ' + fmt(ante) + ' ₪. ';
+    let action = p.name + ' (' + myMode + ') ';
     if (result.action === 'nothing') {
-      action += 'Nun — nothing.';
-      gameDesc = 'Nothing from pot (anted ' + fmt(ante) + ')';
+      action += 'Nun';
+      gameDesc = 'Nothing (anted ' + fmt(ante) + ')';
     } else if (result.action === 'half') {
-      const take = Math.floor((d.pot||0) * 0.3);
+      const take = Math.floor((d.pot||0)*0.3);
       p.money += take; d.pot -= take;
-      action += 'Gimel — took 30% (' + fmt(take) + ').';
-      gameDesc = 'Took ' + fmt(take) + ' ₪ (net ' + fmt(take - ante) + ')';
+      action += 'Gimel 30%';
+      gameDesc = 'Took ' + fmt(take) + ' (net ' + fmt(take-ante) + ')';
     } else if (result.action === 'quarter') {
-      const take = Math.floor((d.pot||0) * 0.15);
+      const take = Math.floor((d.pot||0)*0.15);
       p.money += take; d.pot -= take;
-      action += 'Hey — took 15% (' + fmt(take) + ').';
-      gameDesc = 'Took ' + fmt(take) + ' ₪ (net ' + fmt(take - ante) + ')';
+      action += 'Hey 15%';
+      gameDesc = 'Took ' + fmt(take) + ' (net ' + fmt(take-ante) + ')';
     } else {
       const put = Math.min(20000, p.money||0);
-      if (put > 0) { p.money -= put; d.pot += put; action += 'Shin — put extra ' + fmt(put) + '.'; gameDesc = 'Put in ' + fmt(ante+put) + ' total'; }
-      else { action += 'Shin — broke.'; gameDesc = 'Anted ' + fmt(ante); }
+      if (put > 0) { p.money -= put; d.pot += put; action += 'Shin +' + fmt(put); gameDesc = 'Put ' + fmt(ante+put); }
+      else { action += 'Shin'; gameDesc = 'Anted ' + fmt(ante); }
     }
 
     d.pot += HOUSE_GROWTH;
     if (d.pot < POT_FLOOR) d.pot = POT_FLOOR;
-    action += ' House +' + fmt(HOUSE_GROWTH) + '.';
+    action += ' • ' + prizeText;
 
-    p.prizes = (p.prizes||0) + 1;
+    p.prizes = (p.prizes||0)+1;
     p.lastSpin = now;
-    d.spinCount = (d.spinCount||0) + 1;
+    d.spinCount = (d.spinCount||0)+1;
     if (!d.potHistory) d.potHistory = [];
     d.potHistory.push(d.pot);
-    if (d.potHistory.length > 20) d.potHistory.shift();
+    if (d.potHistory.length > 12) d.potHistory.shift();
 
-    action += ' 🎁 ' + prizeText;
     if (!Array.isArray(d.history)) d.history = [];
     d.history.push(action);
-
-    d.lastSpin = { letter: result.char, name: result.name, gameDesc, prizeText, spinner: p.name, ts: now };
+    d.lastSpin = { letter:result.char, name:result.name, gameDesc, prizeText, spinner:p.name, ts:now };
     return d;
   });
 
-  setTimeout(() => document.getElementById('spinBtn').disabled = false, 1000);
+  setTimeout(() => document.getElementById('spinBtn').disabled = false, 800);
 }
 
 async function resetPlayer() {
-  if (!confirm('Reset your player on this phone?')) return;
-  if (myId) await gameRef.child('players/' + myId).remove();
+  if (!confirm('Reset your player?')) return;
+  if (myId) await gameRef.child('players/'+myId).remove();
   localStorage.removeItem('dreidelId'); localStorage.removeItem('dreidelName');
   myId = myName = null; gameRef.off(); showLobby();
 }
-
 async function resetGame() {
-  if (!confirm('Reset the ENTIRE game for everyone?')) return;
-  await gameRef.set({ pot: 1000000, spinCount: 0, potHistory: [1000000], players: {}, history: ['Game fully reset'] });
-  alert('Game reset. Everyone rejoin.'); location.reload();
+  if (!confirm('Reset entire game?')) return;
+  await gameRef.set({ pot:1000000, spinCount:0, potHistory:[1000000], players:{}, history:['Game reset'] });
+  location.reload();
 }
-
 function shareInvite() {
   const t = '🕎 Join the family Dreidel!\nhttps://hillynew.github.io/dreidel-multiplayer';
-  navigator.clipboard.writeText(t).then(() => alert('Copied!')).catch(() => prompt('Copy:', t));
+  navigator.clipboard.writeText(t).then(()=>alert('Copied')).catch(()=>prompt('Copy:',t));
 }
 
 if (myId && myName) { document.getElementById('nameInput').value = myName; joinGame(); } else showLobby();
