@@ -85,6 +85,8 @@ const letters = [
 ];
 
 const prizeAmounts = [5, 10, 20, 25, 50, 100, 250, 500, 1000];
+const POT_FLOOR = 500000;
+const HOUSE_GROWTH = 50000;
 
 const reasonsByAction = {
   nothing: [
@@ -170,7 +172,7 @@ async function joinGame() {
   const snap = await gameRef.once('value');
   if (!snap.exists()) {
     await gameRef.set({
-      pot: 250000,
+      pot: 1000000,
       players: {},
       history: ['Game started by ' + name]
     });
@@ -209,7 +211,6 @@ function renderGame(data) {
   const hist = data.history || [];
   document.getElementById('history').innerHTML = (Array.isArray(hist) ? hist : Object.values(hist)).slice().reverse().slice(0, 30).map(h => '<div class="history-item">' + h + '</div>').join('');
 
-  // Show last spin outcome for everyone
   if (data.lastSpin) {
     const ls = data.lastSpin;
     document.getElementById('letter').textContent = ls.letter;
@@ -248,17 +249,17 @@ async function doSpin() {
       action += 'Nun — nothing.';
       gameDesc = 'Nothing from the pot (anted ' + fmt(ante) + ' ₪)';
     } else if (result.action === 'half') {
-      const take = Math.floor((d.pot || 0) * 0.5);
+      const take = Math.floor((d.pot || 0) * 0.3); // only 30% now
       p.money = (p.money || 0) + take;
       d.pot = (d.pot || 0) - take;
-      action += 'Gimel — took 50% (' + fmt(take) + ' ₪). 50% stays.';
+      action += 'Gimel — took 30% (' + fmt(take) + ' ₪). 70% stays.';
       const net = take - ante;
       gameDesc = 'Took ' + fmt(take) + ' ₪ from pot (net ' + (net >= 0 ? '+' : '') + fmt(net) + ' ₪)';
     } else if (result.action === 'quarter') {
-      const take = Math.floor((d.pot || 0) * 0.25);
+      const take = Math.floor((d.pot || 0) * 0.15); // smaller cut
       p.money = (p.money || 0) + take;
       d.pot = (d.pot || 0) - take;
-      action += 'Hey — took 25% (' + fmt(take) + ' ₪).';
+      action += 'Hey — took 15% (' + fmt(take) + ' ₪).';
       const net = take - ante;
       gameDesc = 'Took ' + fmt(take) + ' ₪ from pot (net ' + (net >= 0 ? '+' : '') + fmt(net) + ' ₪)';
     } else {
@@ -274,8 +275,10 @@ async function doSpin() {
       }
     }
 
-    d.pot = (d.pot || 0) + 15000;
-    action += ' House added 15,000 ₪.';
+    // Strong growth + floor so pot always stays large
+    d.pot = (d.pot || 0) + HOUSE_GROWTH;
+    if (d.pot < POT_FLOOR) d.pot = POT_FLOOR;
+    action += ' House added ' + fmt(HOUSE_GROWTH) + ' ₪ (pot stays full).';
 
     p.prizes = (p.prizes || 0) + 1;
     action += ' 🎁 ' + prizeText;
@@ -283,7 +286,6 @@ async function doSpin() {
     if (!Array.isArray(d.history)) d.history = [];
     d.history.push(action);
 
-    // Broadcast outcome so everyone sees it
     d.lastSpin = {
       letter: result.char,
       name: result.name,
@@ -317,7 +319,7 @@ async function resetGame() {
   if (!confirm('Reset the ENTIRE game for everyone? All balances, pot, and history will be cleared.')) return;
   await gameRef.remove();
   await gameRef.set({
-    pot: 250000,
+    pot: 1000000,
     players: {},
     history: ['Game fully reset']
   });
